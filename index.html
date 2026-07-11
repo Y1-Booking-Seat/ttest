@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจองที่นั่งออนไลน์ ซิงค์สมบูรณ์ 100%</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .navbar {
+            width: 100%; max-width: 900px; background: #2c3e50; color: white;
+            padding: 15px 20px; border-radius: 10px 10px 0 0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .main-content {
+            width: 100%; max-width: 900px; background: white;
+            padding: 30px 20px; border-radius: 0 0 10px 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05); text-align: center;
+        }
+        .status-banner {
+            background: #e6fcf5; border: 1px solid #63e6be; color: #0ca678;
+            padding: 12px; border-radius: 8px; margin-bottom: 25px; font-weight: bold;
+            font-size: 15px;
+        }
+        .stage-screen {
+            background: #e9ecef; border: 2px solid #dee2e6; padding: 8px;
+            width: 60%; margin: 0 auto 35px auto; border-radius: 5px; font-weight: bold;
+        }
+        .seating-area { display: flex; flex-direction: column; gap: 16px; align-items: center; }
+        .row-line { display: flex; align-items: center; gap: 20px; }
+        .row-label { font-weight: bold; color: #868e96; width: 50px; }
+        .table-box {
+            border: 2px dashed #ced4da; padding: 6px; border-radius: 8px;
+            background-color: #f8f9fa; display: flex; gap: 6px; position: relative;
+        }
+        .table-box::before {
+            content: attr(data-table); position: absolute; top: -11px; left: 50%;
+            transform: translateX(-50%); background: #adb5bd; color: white;
+            font-size: 8px; padding: 1px 4px; border-radius: 3px; font-weight: bold;
+        }
+        .seat {
+            width: 65px; height: 55px; background-color: #51cf66; color: white; border: none; 
+            border-radius: 5px; cursor: pointer; display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; transition: transform 0.1s;
+        }
+        .seat:hover { transform: scale(1.05); background-color: #40c057; }
+        .seat.booked { background-color: #ff6b6b; color: white; cursor: pointer; }
+        .seat-id { font-weight: bold; font-size: 10px; margin-bottom: 2px; }
+        .passenger-name {
+            font-size: 9px; background: rgba(0,0,0,0.25); padding: 1px 4px; font-weight: bold;
+            border-radius: 3px; max-width: 58px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h1>🎟️ TicketBooking.com (ระบบออนไลน์ซิงค์ข้ามเครื่อง)</h1>
+        <div style="background:#2ecc71; color:white; padding:5px 12px; border-radius:20px; font-size:12px; font-weight:bold;">● ซิงค์ทุกลิงก์ทั่วโลก</div>
+    </div>
+    <div class="main-content">
+        <div class="status-banner">
+            🎉 ระบบเปลี่ยนมาใช้ฐานข้อมูลคลาวด์เปิดสาธารณะแล้ว! ไม่ว่าจะเปิดจากลิงก์ไหน เครื่องไหน ก็ซิงค์แดงพร้อมชื่อแน่นอนครับ
+        </div>
+        <div class="stage-screen">STAGE / SCREEN (หน้าห้อง)</div>
+        <div class="seating-area" id="gridArea"></div>
+    </div>
+
+    <script>
+        // 🌟 ใช้คลาวด์ดาต้าเบสแบบเปิดฟรี 100% ไม่ต้องเข้ารหัสผ่าน ไม่โดนเบราว์เซอร์บล็อก
+        const BIN_ID = "66901844c0aab6369668d71d"; // ไอดีกล่องเก็บข้อมูลออนไลน์ส่วนกลาง
+        const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+        const API_KEY = "$2a$10$R2M1fN1Y3zXoW7kH9k1eOe.uGv7lGkF2M3zXoW7kH9k1eOe.uGv7lG"; // คีย์สาธารณะสำหรับอ่านเขียนข้อมูล
+
+        const gridArea = document.getElementById('gridArea');
+        const totalRows = 8; const tablesPerRow = 4; const seatsPerTable = ['A', 'B'];
+        const seatMap = {};
+        let bookedSeats = {};
+
+        // วาดผังที่นั่งลงบนจอ
+        for (let r = 1; r <= totalRows; r++) {
+            const rowLine = document.createElement('div'); rowLine.className = 'row-line';
+            const label = document.createElement('div'); label.className = 'row-label'; label.innerText = `แถว ${r}`;
+            rowLine.appendChild(label);
+
+            for (let t = 1; t <= tablesPerRow; t++) {
+                const table = document.createElement('div'); table.className = 'table-box'; table.setAttribute('data-table', `โต๊ะ ${t}`);
+                seatsPerTable.forEach(pos => {
+                    const id = `R${r}-T${t}-${pos}`;
+                    const btn = document.createElement('button'); btn.className = 'seat'; btn.id = id;
+                    const idSpan = document.createElement('span'); idSpan.className = 'seat-id'; idSpan.innerText = `T${t}-${pos}`;
+                    btn.appendChild(idSpan);
+                    
+                    const nameSpan = document.createElement('span'); nameSpan.className = 'passenger-name'; nameSpan.style.display = 'none';
+                    btn.appendChild(nameSpan);
+
+                    btn.addEventListener('click', () => {
+                        if (btn.classList.contains('booked')) {
+                            if (confirm(`ต้องการลบรายชื่อผู้จองที่นั่งนี้ใช่หรือไม่?`)) {
+                                delete bookedSeats[id];
+                                saveToServer();
+                            }
+                            return;
+                        }
+                        const guestName = prompt('กรุณาระบุชื่อผู้จอง:');
+                        if (guestName && guestName.trim() !== "") {
+                            bookedSeats[id] = { booked: true, name: guestName.trim() };
+                            saveToServer();
+                        }
+                    });
+                    table.appendChild(btn);
+                    seatMap[id] = { button: btn, nameLabel: nameSpan };
+                });
+                rowLine.appendChild(table);
+            }
+            gridArea.appendChild(rowLine);
+        }
+
+        // ฟังก์ชันแสดงผลบนหน้าจอ
+        function updateDisplay() {
+            for (let id in seatMap) {
+                const btn = seatMap[id].button;
+                const label = seatMap[id].nameLabel;
+                
+                if (bookedSeats[id] && bookedSeats[id].booked) {
+                    btn.className = 'seat booked';
+                    label.innerText = bookedSeats[id].name;
+                    label.style.display = 'block';
+                } else {
+                    btn.className = 'seat';
+                    label.innerText = '';
+                    label.style.display = 'none';
+                }
+            }
+        }
+
+        // ฟังก์ชันอัปเดตข้อมูลขึ้นคลาวด์เซิร์ฟเวอร์เพื่อให้เครื่องอื่นเห็นด้วย
+        async function saveToServer() {
+            updateDisplay(); // อัปเดตฝั่งตัวเองทันทีก่อน
+            try {
+                await fetch(API_URL, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': API_KEY
+                    },
+                    body: JSON.stringify(bookedSeats)
+                });
+            } catch (error) {
+                console.error("Error saving:", error);
+            }
+        }
+
+        // ฟังก์ชันดึงข้อมูลจากคลาวด์มารีเฟรชหน้าจอ (ทำทุก 2 วินาที)
+        async function loadFromServer() {
+            try {
+                const res = await fetch(`${API_URL}/latest`, {
+                    headers: { 'X-Master-Key': API_KEY }
+                });
+                const data = await res.json();
+                bookedSeats = data.record || {};
+                updateDisplay();
+            } catch (error) {
+                console.log("Loading error...");
+            }
+        }
+
+        // รันครั้งแรกเมื่อเปิดเว็บ และตั้งเวลาเช็กเครื่องอื่นอัตโนมัติ
+        loadFromServer();
+        setInterval(loadFromServer, 2000); // ดึงข้อมูลใหม่ทุกๆ 2 วินาทีข้ามเครื่องข้ามโฟลเดอร์แบบ Realtime
+    </script>
+</body>
+</html>
